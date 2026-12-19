@@ -1,0 +1,75 @@
+# Studio: one local API for pictures, meshes, voice and sound effects (see README.md).
+# Paths are relative to this folder unless absolute. Each backend runs as a child process in its own Python
+# environment, so their libraries never clash; the gateway keeps at most one exclusive backend loaded on the GPU.
+
+[server]
+host = "0.0.0.0"
+# 8810 = the old FLUX image service, 8800 = the old Hunyuan3D service: listening on both keeps every script working
+ports = [8810, 8800]
+jobs_dir = "jobs"
+job_ttl_hours = 24
+# callers from other machines send it as the X-API-Key header (or ?key=); calls from this PC need none. "" = no key
+# Set it in studio.local.toml ([server] api_key), which git ignores: never here.
+api_key = ""
+
+[backends.image]
+# FLUX.2 [klein] 4B, fp8, text -> image and reference edit (Apache 2.0)
+python = "envs/image/Scripts/python.exe"
+worker = "workers/image_worker.py"
+idle_unload_seconds = 300
+exclusive = true
+[backends.image.options]
+source_dir = "models/FLUX.2-klein-4B"
+fp8_dir = "models/klein-4b-fp8"
+placement = "auto"          # stream | offload | gpu | auto (= stream, else gpu)
+[backends.image.env]
+HF_HOME = "hf_cache/image"
+HF_HUB_OFFLINE = "1"
+
+[backends.mesh]
+# Hunyuan3D-2mini (default) or 2.1, picture -> untextured GLB (Tencent Hunyuan 3D Community License)
+python = "envs/mesh/Scripts/python.exe"
+worker = "workers/mesh_worker.py"
+idle_unload_seconds = 300
+exclusive = true
+[backends.mesh.options]
+models_dir = "models"                     # models/tencent/<repo>/<subfolder>
+vendor_dir = "vendor"                     # upstream code: Hunyuan3D-2, Hunyuan3D-2.1
+default_model = "mini"
+cpu_offload = false
+[backends.mesh.env]
+HF_HOME = "hf_cache/mesh"
+U2NET_HOME = "hf_cache/mesh/u2net"
+
+[backends.voice]
+# Qwen3-TTS 1.7B: VoiceDesign (voice from a description), CustomVoice (9 preset speakers), Base (clone) (Apache 2.0)
+python = "envs/audio/Scripts/python.exe"
+worker = "workers/voice_worker.py"
+idle_unload_seconds = 300
+exclusive = true
+[backends.voice.options]
+design_dir = "models/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
+custom_dir = "models/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+clone_dir = "models/Qwen3-TTS-12Hz-1.7B-Base"
+[backends.voice.env]
+HF_HUB_OFFLINE = "1"
+
+[backends.sfx]
+# MOSS-SoundEffect v2.0, text -> sound effect up to 30 s at 48 kHz (Apache 2.0)
+python = "envs/audio/Scripts/python.exe"
+worker = "workers/sfx_worker.py"
+idle_unload_seconds = 300
+exclusive = true
+[backends.sfx.options]
+model_dir = "models/MOSS-SoundEffect-v2.0"
+[backends.sfx.env]
+HF_HUB_OFFLINE = "1"
+TORCHDYNAMO_DISABLE = "1"   # the DiT is wrapped in torch.compile + Triton, which Windows does not have
+
+[licenses]
+# GET /licenses/<name>
+"flux2-klein-4b.txt" = "models/FLUX.2-klein-4B/LICENSE.md"
+"hunyuan3d-2.txt" = "vendor/Hunyuan3D-2/LICENSE"
+"hunyuan3d-2.1.txt" = "vendor/Hunyuan3D-2.1/LICENSE"
+"qwen3-tts.txt" = "models/Qwen3-TTS-12Hz-1.7B-VoiceDesign/README.md"
+"moss-soundeffect-v2.txt" = "vendor/MOSS-TTS/LICENSE"

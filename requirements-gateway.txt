@@ -1,0 +1,6 @@
+# envs/gateway (the HTTP gateway: no torch)
+fastapi
+uvicorn[standard]
+python-multipart
+requests
+pillow

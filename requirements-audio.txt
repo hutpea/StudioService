@@ -1,0 +1,15 @@
+# envs/audio (voice and sfx backends), Python 3.12:
+#   uv pip install --python envs\audio\Scripts\python.exe --index-strategy unsafe-best-match \
+#       --extra-index-url https://download.pytorch.org/whl/cu128 -r requirements-audio.txt
+#   uv pip install --python envs\audio\Scripts\python.exe --no-deps -e vendor\MOSS-TTS\moss_soundeffect_v2
+torch==2.9.0+cu128
+torchaudio==2.9.0+cu128
+qwen-tts==0.1.1
+diffusers==0.37.1
+descript-audiotools==0.7.2
+einops
+ftfy
+regex
+soundfile
+safetensors
+numpy<2.3
