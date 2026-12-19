@@ -3,18 +3,15 @@ GET /api/health, POST /api/generate (multipart, task=image|edit|3d|tts|sfx), GET
 GET /api/jobs/{id}/image|model|audio, DELETE /api/jobs/{id}, POST /api/unload, GET /licenses/{name}.
 New: POST /api/run (the same form; waits and answers with the result file itself), GET /api/backends, GET /api/tasks.
 
-Calls from other machines need the API key (studio.local.toml, [server] api_key) as the X-API-Key header or ?key=; calls from
-this PC never do, so the game's scripts run unchanged.
+The server listens on 127.0.0.1 only, so just this PC can call it and there is no API key.
 
 The routes only translate HTTP: a Task validates and runs each job, the GpuArbiter owns the backends."""
-import hmac
-import ipaddress
 import json
 import os
 import shutil
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
@@ -41,31 +38,9 @@ def save_uploads(form, folder: str) -> tuple[dict, dict]:
     return fields, files
 
 
-def is_local(host: str) -> bool:
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
-
-
-def presented_key(request: Request) -> str:
-    auth = request.headers.get("authorization", "")
-    return (request.headers.get("x-api-key") or request.query_params.get("key")
-            or (auth[7:] if auth.lower().startswith("bearer ") else ""))
-
-
 def create_app(config: StudioConfig, store: JobStore, jobs: JobQueue, tasks: TaskRegistry,
                gpu: GpuArbiter) -> FastAPI:
     app = FastAPI(title="Studio: local image, 3D, voice and sound effect API")
-    api_key = config.server.api_key
-
-    @app.middleware("http")
-    async def require_key(request: Request, call_next):
-        open_path = request.url.path == "/api/health"
-        if (api_key and not open_path and not is_local(request.client.host if request.client else "")
-                and not hmac.compare_digest(presented_key(request), api_key)):
-            return JSONResponse({"detail": "missing or wrong API key (X-API-Key header or ?key=)"}, status_code=401)
-        return await call_next(request)
 
     @app.get("/api/health")
     def health():

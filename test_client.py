@@ -1,4 +1,4 @@
-"""End-to-end smoke test of every task, timed:  python test_client.py [--base URL] [--key K] [--only image,edit,3d,tts,sfx]
+"""End-to-end smoke test of every task, timed:  python test_client.py [--base URL] [--only image,edit,3d,tts,sfx]
 Writes its outputs to test_out/. Needs only requests (the gateway's environment has it)."""
 import argparse
 import os
@@ -7,7 +7,7 @@ import time
 import requests
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_out")
-SESSION = requests.Session()        # carries the X-API-Key header when --key is given (calls from another machine)
+SESSION = requests.Session()
 ICON = ("dark fantasy game icon, hand-painted, a cursed bone dagger with a glowing green gem, centered, "
         "bold readable silhouette, plain dark background")
 
@@ -34,10 +34,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="http://localhost:8810")
     ap.add_argument("--only", default="image,edit,3d,tts,sfx")
-    ap.add_argument("--key", default="", help="API key (studio.local.toml, [server] api_key), needed from another machine")
     a = ap.parse_args()
-    if a.key:
-        SESSION.headers["X-API-Key"] = a.key
     only = set(a.only.split(","))
     os.makedirs(OUT, exist_ok=True)
     print(SESSION.get(f"{a.base}/api/health", timeout=10).json())

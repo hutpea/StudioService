@@ -1,5 +1,4 @@
-"""Studio settings, read once from studio.toml (path in STUDIO_CONFIG, default <root>/studio.toml).
-The [server] table of <root>/studio.local.toml, which git ignores, overrides it: the API key lives there."""
+"""Studio settings, read once from studio.toml (path in STUDIO_CONFIG, default <root>/studio.toml)."""
 import os
 import tomllib
 from dataclasses import dataclass, field
@@ -27,11 +26,9 @@ class BackendConfig:
 
 @dataclass(frozen=True)
 class ServerConfig:
-    host: str = "0.0.0.0"
     ports: tuple = (8810, 8800)
     jobs_dir: str = resolve("jobs")
     job_ttl_hours: float = 24
-    api_key: str = ""                  # required from other machines when set; this PC (loopback) never needs it
 
 
 @dataclass(frozen=True)
@@ -46,16 +43,10 @@ class StudioConfig:
         with open(path, "rb") as f:
             raw = tomllib.load(f)
         s = raw.get("server", {})
-        local = os.path.join(ROOT, "studio.local.toml")
-        if os.path.exists(local):
-            with open(local, "rb") as f:
-                s = {**s, **tomllib.load(f).get("server", {})}
         ports = os.environ.get("STUDIO_PORTS")          # e.g. "8820" for a test instance next to a running one
-        server = ServerConfig(host=s.get("host", "0.0.0.0"),
-                              ports=tuple(int(p) for p in ports.split(",")) if ports else tuple(s.get("ports", (8810,))),
+        server = ServerConfig(ports=tuple(int(p) for p in ports.split(",")) if ports else tuple(s.get("ports", (8810,))),
                               jobs_dir=resolve(s.get("jobs_dir", "jobs")),
-                              job_ttl_hours=float(s.get("job_ttl_hours", 24)),
-                              api_key=os.environ.get("STUDIO_API_KEY", s.get("api_key", "")))
+                              job_ttl_hours=float(s.get("job_ttl_hours", 24)))
         backends = {}
         for name, b in raw.get("backends", {}).items():
             backends[name] = BackendConfig(

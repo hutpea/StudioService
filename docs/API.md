@@ -1,6 +1,6 @@
 # Studio API: hướng dẫn sử dụng
 
-Studio là một API chạy trên máy Mal (RTX 3060 12 GB). Nó sinh **ảnh, chỉnh ảnh, mesh 3D, giọng nói và hiệu ứng âm thanh**.
+Studio là một API chạy ngay trên máy của bạn và chỉ phục vụ máy đó. Nó sinh **ảnh, chỉnh ảnh, mesh 3D, giọng nói và hiệu ứng âm thanh**.
 Bạn gửi một request kèm tham số và nhận lại file kết quả. Code và model nằm ở `C:\Projects\StudioService`. Kiến trúc và
 cách cài đặt xem trong `README.md` của thư mục đó.
 
@@ -9,29 +9,14 @@ cách cài đặt xem trong `README.md` của thư mục đó.
 
 ## 1. Địa chỉ
 
-| Gọi từ | Base URL |
-|---|---|
-| Chính máy chạy Studio | `http://localhost:8810` |
-| Máy khác trong LAN | `http://<địa chỉ LAN>:8810` |
-| Máy khác qua Tailscale | `http://<địa chỉ hoặc tên Tailscale>:8810` |
+Base URL: `http://localhost:8810`. Studio chỉ nghe ở `127.0.0.1`: máy khác không gọi được, và **không cần API key**.
 
 Cổng `8800` chạy giống hệt `8810`. Studio nghe ở cả hai cổng để các script cũ vẫn chạy.
 
 Khởi động: `cd C:\Projects\StudioService; .\start.ps1`. Lúc khởi động chưa nạp model nào. Mỗi model được nạp ở job đầu tiên
 cần đến nó và được tháo ra sau 5 phút không dùng. Trên GPU lúc nào cũng chỉ có một model.
 
-## 2. Xác thực
-
-- Gọi từ **chính máy chạy Studio** thì **không cần key**.
-- Gọi từ **máy khác** thì mọi endpoint (trừ `GET /api/health`) đều cần API key, gửi theo một trong ba cách sau:
-  - header `X-API-Key: <key>`
-  - header `Authorization: Bearer <key>`
-  - query `?key=<key>`
-- Key nằm ở dòng `api_key` trong `C:\Projects\StudioService\studio.local.toml`, phần `[server]`. Đừng chép key vào repo.
-  Biến môi trường `STUDIO_API_KEY` ghi đè giá trị trong file. Đặt `api_key = ""` thì không kiểm tra key nữa.
-- Thiếu key hoặc sai key thì nhận `401`.
-
-## 3. Hai cách gọi
+## 2. Hai cách gọi
 
 ### a. Một request, nhận file luôn: `POST /api/run`
 
@@ -40,7 +25,7 @@ Response có thêm hai header: `X-Studio-Job` là id của job, `X-Studio-Result
 
 | Query | Ý nghĩa |
 |---|---|
-| `response=json` | Trả JSON của job kèm `files`: link tải tuyệt đối cho từng output. Từ máy khác, khi tải link nhớ thêm `?key=`. |
+| `response=json` | Trả JSON của job kèm `files`: link tải tuyệt đối cho từng output. |
 | `timeout=<giây>` | Mặc định 1800. Quá hạn thì trả `504` kèm id của job; job vẫn chạy tiếp và có thể hỏi lại theo cách b. |
 
 ### b. Gửi job rồi hỏi lại (cách cũ, các script `Tools/gen_*.py` dùng)
@@ -52,7 +37,7 @@ Response có thêm hai header: `X-Studio-Job` là id của job, `X-Studio-Result
 
 Tham số sai thì `POST` trả `400` ngay, kèm lý do trong `detail`.
 
-## 4. Tham số theo task
+## 3. Tham số theo task
 
 Mọi request đều là `multipart/form-data`, chọn loại việc bằng trường `task`. File gửi lên đi qua `images` (ảnh)
 hoặc `audio` (giọng mẫu).
@@ -114,23 +99,28 @@ cho mọi câu sau.
 
 Kết quả: WAV 48 kHz mono. Mỗi tiếng mất khoảng 40-80 s, gần như không phụ thuộc độ dài.
 
-## 5. Endpoint khác
+## 4. Endpoint khác
 
 | Endpoint | |
 |---|---|
-| `GET /api/health` | `status`, `queue_size`, `tasks`, model đang nạp (`loaded`), VRAM (không cần key) |
+| `GET /api/health` | `status`, `queue_size`, `tasks`, model đang nạp (`loaded`), VRAM |
 | `GET /api/tasks` | các task và tham số của chúng |
 | `GET /api/backends` | trạng thái từng backend (image, mesh, voice, sfx) |
 | `POST /api/unload[?backend=tên]` | tháo model khỏi GPU ngay (ví dụ trước khi mở Unity) |
 | `GET /licenses/{tên}` | `flux2-klein-4b.txt`, `hunyuan3d-2.txt`, `hunyuan3d-2.1.txt`, `qwen3-tts.txt`, `moss-soundeffect-v2.txt` |
 
-## 6. Ví dụ
+## 5. Ví dụ
 
-### Từ chính máy chạy Studio (không cần key)
+### PowerShell
 
 ```powershell
 curl.exe -X POST http://localhost:8810/api/run -F task=image -F "prompt=dark fantasy icon, a bone chess pawn" -o pawn.png
 curl.exe -X POST http://localhost:8810/api/run -F task=sfx -F "prompt=a stone chess piece slams on a wooden board" -F seconds=2 -o slam.wav
+curl.exe -X POST http://localhost:8810/api/run -F task=edit -F "prompt=make the gem red" -F aspect=auto -F images=@pawn.png -o pawn_red.png
+curl.exe -X POST http://localhost:8810/api/run -F task=3d -F "prompt=a single bone dagger, plain grey background" -F quality=low -o dagger.glb
+curl.exe -X POST http://localhost:8810/api/run -F task=tts -F "text=Checkmate. The board is mine." -F "voice=old male wizard, deep and slow" -o line.wav
+curl.exe -X POST http://localhost:8810/api/run -F task=tts -F "text=Your pawns are mine." -F audio=@line.wav -F "ref_text=Checkmate. The board is mine." -o line2.wav
+curl.exe -X POST "http://localhost:8810/api/run?response=json" -F task=sfx -F "prompt=a sword clashes against a shield" -F seconds=2
 ```
 
 Các script của game chỉ cần đặt base URL:
@@ -139,32 +129,13 @@ $env:IMAGE_API_BASE = "http://localhost:8810"
 python Tools/gen_icons.py --only skill_
 ```
 
-### Từ máy khác (cần key)
-
-```bash
-KEY=<api_key trong studio.local.toml>
-BASE=http://<studio-host>:8810          # địa chỉ LAN hoặc Tailscale
-
-curl -H "X-API-Key: $KEY" -X POST $BASE/api/run -F task=image -F "prompt=bone chess pawn icon" -F megapixels=0.25 -o pawn.png
-curl -H "X-API-Key: $KEY" -X POST $BASE/api/run -F task=edit -F "prompt=make the gem red" -F aspect=auto -F images=@pawn.png -o pawn_red.png
-curl -H "X-API-Key: $KEY" -X POST $BASE/api/run -F task=3d -F "prompt=a single bone dagger, plain grey background" -F quality=low -o dagger.glb
-curl -H "X-API-Key: $KEY" -X POST $BASE/api/run -F task=tts -F "text=Checkmate. The board is mine." -F "voice=old male wizard, deep and slow" -o line.wav
-curl -H "X-API-Key: $KEY" -X POST $BASE/api/run -F task=tts -F "text=Your pawns are mine." -F audio=@line.wav -F "ref_text=Checkmate. The board is mine." -o line2.wav
-curl -H "X-API-Key: $KEY" -X POST "$BASE/api/run?response=json" -F task=sfx -F "prompt=a sword clashes against a shield" -F seconds=2
-```
-
-```powershell
-# PowerShell 7+ (Windows khác; -Form không có trong Windows PowerShell 5.1)
-$h = @{ "X-API-Key" = "<key>" }
-Invoke-WebRequest -Method Post -Uri http://<studio-host>:8810/api/run -Headers $h `
-  -Form @{ task = "sfx"; prompt = "a sword clashes against a shield"; seconds = "2" } -OutFile clash.wav
-```
+### Python
 
 ```python
 import requests
 
-BASE, KEY = "http://<studio-host>:8810", "<key>"
-r = requests.post(f"{BASE}/api/run", headers={"X-API-Key": KEY},
+BASE = "http://localhost:8810"
+r = requests.post(f"{BASE}/api/run",
                   data={"task": "tts", "text": "Step closer, little king.", "voice": "raspy undead lich"},
                   timeout=1800)
 r.raise_for_status()
@@ -173,17 +144,16 @@ print(r.headers["X-Studio-Result"])
 
 # gửi file: ảnh để edit / 3d, giọng mẫu để clone
 with open("pawn.png", "rb") as f:
-    r = requests.post(f"{BASE}/api/run", headers={"X-API-Key": KEY},
+    r = requests.post(f"{BASE}/api/run",
                       data={"task": "3d", "quality": "low"}, files=[("images", ("pawn.png", f, "image/png"))])
 open("pawn.glb", "wb").write(r.content)
 ```
 
-## 7. Lỗi thường gặp
+## 6. Lỗi thường gặp
 
 | Mã | Nghĩa |
 |---|---|
 | `400` | tham số sai hoặc thiếu (`detail` ghi rõ lý do) |
-| `401` | gọi từ máy khác mà không có key hoặc sai key |
 | `404` | không có job này (job đã bị xoá sau 24 giờ hoặc đã bị `DELETE`) |
 | `409` | job chưa xong hoặc không có output loại này |
 | `500` | model chạy lỗi (`detail.error`; log nằm ở `C:\Projects\StudioService\server.log`) |
@@ -192,7 +162,7 @@ open("pawn.glb", "wb").write(r.content)
 Các job chạy lần lượt từng cái một, nên khi đang có job 3D hay SFX dài thì job sau phải xếp hàng chờ
 (`queue_size` trong `/api/health`).
 
-## 8. Giấy phép
+## 7. Giấy phép
 
 FLUX.2 klein 4B, Qwen3-TTS và MOSS-SoundEffect dùng Apache 2.0, được phép dùng thương mại. Hunyuan3D dùng Tencent Hunyuan
 3D Community License: phải ghi "Powered by Tencent Hunyuan", và giấy phép không áp dụng ở EU, UK và Hàn Quốc.

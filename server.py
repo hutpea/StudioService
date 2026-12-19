@@ -6,6 +6,8 @@ import asyncio
 
 from studio.config import StudioConfig
 
+HOST = "127.0.0.1"          # this PC only: not a setting, since the API has no authentication
+
 
 def build(config: StudioConfig):
     from studio.api import create_app
@@ -23,9 +25,9 @@ def build(config: StudioConfig):
     return create_app(config, store, jobs, tasks, gpu), jobs, gpu
 
 
-async def serve(app, host: str, ports) -> None:
+async def serve(app, ports) -> None:
     import uvicorn
-    servers = [uvicorn.Server(uvicorn.Config(app, host=host, port=p, log_level="warning")) for p in ports]
+    servers = [uvicorn.Server(uvicorn.Config(app, host=HOST, port=p, log_level="warning")) for p in ports]
     for s in servers[1:]:
         s.install_signal_handlers = lambda: None       # the first server handles Ctrl+C and stops the others
     first = asyncio.ensure_future(servers[0].serve())
@@ -44,7 +46,7 @@ def main():
     print(f"[studio] backends {list(config.backends)}, listening on "
           f"{', '.join(f'http://localhost:{p}' for p in config.server.ports)}", flush=True)
     try:
-        asyncio.run(serve(app, config.server.host, config.server.ports))
+        asyncio.run(serve(app, config.server.ports))
     finally:
         gpu.unload()                                    # end every worker process with the gateway
 

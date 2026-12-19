@@ -1,4 +1,4 @@
-# Build everything git does not carry: Python environments, upstream code, model weights, the local API key.
+# Build everything git does not carry: Python environments, upstream code, model weights.
 #   .\setup.ps1                        # everything (tens of GB of downloads); safe to run again, finished parts are kept
 #   .\setup.ps1 -Groups image,voice    # only these weights: image, mesh, mesh21, voice, sfx
 #   .\setup.ps1 -SkipModels            # environments and upstream code only
@@ -25,8 +25,8 @@ $vendor = @(
 )
 foreach ($v in $vendor) {
     $dir = "vendor/$($v[0])"
-    if (-not (Test-Path "$dir/.git")) { Invoke-Step git @("clone", "--no-checkout", $v[1], $dir) }
-    Invoke-Step git @("-C", $dir, "checkout", "--detach", $v[2])
+    if (-not (Test-Path "$dir/.git")) { Invoke-Step git @("clone", "-c", "core.longpaths=true", "--no-checkout", $v[1], $dir) }
+    Invoke-Step git @("-C", $dir, "-c", "core.longpaths=true", "checkout", "--detach", $v[2])
 }
 
 # 2. One Python environment per group of backends
@@ -45,14 +45,7 @@ foreach ($e in $envs) {
 }
 Invoke-Step uv @("pip", "install", "--python", "envs/audio/Scripts/python.exe", "--no-deps", "-e", "vendor/MOSS-TTS/moss_soundeffect_v2")
 
-# 3. API key for calls from other machines, in the file git ignores
-if (-not (Test-Path "studio.local.toml")) {
-    $key = & envs/gateway/Scripts/python.exe -c "import secrets; print(secrets.token_urlsafe(24))"
-    Set-Content studio.local.toml -Encoding ascii -Value "[server]", "api_key = `"$key`""
-    Write-Host "wrote a new API key to studio.local.toml"
-}
-
-# 4. Weights from Hugging Face, then the fp8 copy the image backend loads
+# 3. Weights from Hugging Face, then the fp8 copy the image backend loads
 if (-not $SkipModels) {
     Invoke-Step "envs/image/Scripts/python.exe" (@("tools/download_models.py") + $Groups)
     if (($Groups -contains "image") -and -not (Test-Path "models/klein-4b-fp8/*.json")) {

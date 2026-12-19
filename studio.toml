@@ -3,14 +3,11 @@
 # environment, so their libraries never clash; the gateway keeps at most one exclusive backend loaded on the GPU.
 
 [server]
-host = "0.0.0.0"
+# Studio listens on 127.0.0.1 only: no other machine can reach it, and calls need no key
 # 8810 = the old FLUX image service, 8800 = the old Hunyuan3D service: listening on both keeps every script working
 ports = [8810, 8800]
 jobs_dir = "jobs"
 job_ttl_hours = 24
-# callers from other machines send it as the X-API-Key header (or ?key=); calls from this PC need none. "" = no key
-# Set it in studio.local.toml ([server] api_key), which git ignores: never here.
-api_key = ""
 
 [backends.image]
 # FLUX.2 [klein] 4B, fp8, text -> image and reference edit (Apache 2.0)
